@@ -1,0 +1,221 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Breathing Box Relaxation</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden; /* Prevent scrolling */
+            touch-action: none; /* Prevent zoom/scroll gestures */
+            user-select: none; /* Prevent text selection */
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 h-screen w-screen flex flex-col items-center justify-center relative transition-colors duration-1000">
+
+
+    <!-- Main Container -->
+    <div class="flex flex-col items-center justify-center w-full max-w-md p-6 z-10">
+       
+        <!-- Breathing Instruction Text -->
+        <h1 id="breath-text" class="text-3xl md:text-4xl font-light tracking-widest mb-8 text-center min-h-[3rem] transition-opacity duration-500">
+            Breathe In...
+        </h1>
+
+
+        <!-- Canvas Area -->
+        <div class="relative w-full aspect-square flex items-center justify-center mb-10">
+            <canvas id="breathCanvas" class="w-full h-full"></canvas>
+        </div>
+
+
+        <!-- Controls Section -->
+        <div class="w-full bg-slate-800/50 backdrop-blur-sm rounded-2xl p-6 shadow-xl border border-slate-700/50">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-sm uppercase tracking-wider text-slate-400 font-semibold">Speed</span>
+                <span id="speed-display" class="text-sm font-mono text-blue-300">4.0s / cycle</span>
+            </div>
+           
+            <!-- Speed Slider -->
+            <input
+                type="range"
+                id="speed-slider"
+                min="2"
+                max="10"
+                step="0.1"
+                value="4"
+                class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-400 hover:accent-blue-300 transition-all"
+            >
+            <div class="flex justify-between text-xs text-slate-500 mt-2">
+                <span>Fast (2s)</span>
+                <span>Slow (10s)</span>
+            </div>
+        </div>
+
+
+        <p class="mt-8 text-slate-500 text-xs text-center max-w-xs">
+            Follow the box. Inhale as it grows, exhale as it shrinks.
+        </p>
+    </div>
+
+
+    <!-- Background Ambient Effects -->
+    <div class="absolute inset-0 pointer-events-none overflow-hidden">
+        <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse" style="animation-duration: 8s;"></div>
+        <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl animate-pulse" style="animation-duration: 12s;"></div>
+    </div>
+
+
+    <script>
+        const canvas = document.getElementById('breathCanvas');
+        const ctx = canvas.getContext('2d');
+        const textElement = document.getElementById('breath-text');
+        const slider = document.getElementById('speed-slider');
+        const speedDisplay = document.getElementById('speed-display');
+
+
+        // Animation State
+        let animationId;
+        let startTime = null;
+        let cycleDuration = 4000; // Default 4 seconds
+       
+        // Colors
+        const baseColor = { r: 147, g: 197, b: 253 }; // Light Blue
+        const glowColor = "rgba(147, 197, 253, 0.6)";
+       
+        // Dimensions
+        let width, height, centerX, centerY, maxBoxSize, minBoxSize;
+
+
+        function resize() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+           
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+           
+            width = canvas.width;
+            height = canvas.height;
+            centerX = width / 2;
+            centerY = height / 2;
+           
+            // Box size calculations
+            maxBoxSize = Math.min(width, height) * 0.7;
+            minBoxSize = Math.min(width, height) * 0.2;
+           
+            ctx.scale(dpr, dpr);
+           
+            // Adjust logic dimensions to match CSS pixels
+            width = rect.width;
+            height = rect.height;
+            centerX = width / 2;
+            centerY = height / 2;
+            maxBoxSize = Math.min(width, height) * 0.7;
+            minBoxSize = Math.min(width, height) * 0.2;
+        }
+
+
+        // Initialize and handle resize
+        window.addEventListener('resize', resize);
+        resize();
+
+
+        // Update speed when slider moves
+        slider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            cycleDuration = val * 1000;
+            speedDisplay.textContent = `${val.toFixed(1)}s / cycle`;
+        });
+
+
+        // Draw a single frame
+        function drawBox(size) {
+            ctx.clearRect(0, 0, width, height);
+
+
+            // Draw Glow
+            ctx.save();
+            ctx.shadowBlur = 40 + (size / maxBoxSize) * 20;
+            ctx.shadowColor = glowColor;
+            ctx.fillStyle = `rgba(${baseColor.r}, ${baseColor.g}, ${baseColor.b}, ${0.8})`;
+           
+            // Draw Box
+            const x = centerX - size / 2;
+            const y = centerY - size / 2;
+            const radius = 20;
+
+
+            ctx.beginPath();
+            ctx.roundRect(x, y, size, size, radius);
+            ctx.fill();
+            ctx.restore();
+
+
+            // Draw Outline
+            ctx.save();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = `rgba(255, 255, 255, 0.8)`;
+            ctx.beginPath();
+            ctx.roundRect(x, y, size, size, radius);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+
+        // Animation Loop
+        function animate(timestamp) {
+            if (!startTime) startTime = timestamp;
+            const elapsed = timestamp - startTime;
+
+
+            // Calculate breathing cycle (0.0 to 1.0)
+            const cycleProgress = (elapsed % cycleDuration) / cycleDuration;
+            const angle = cycleProgress * Math.PI * 2;
+           
+            // Sine wave for smooth expanding/contracting
+            const wave = -Math.cos(angle);
+            const normalizedWave = (wave + 1) / 2;
+            const currentSize = minBoxSize + (normalizedWave * (maxBoxSize - minBoxSize));
+
+
+            // Text Updates
+            if (cycleProgress < 0.5) {
+                textElement.textContent = "Breathe In...";
+                textElement.style.opacity = 0.5 + normalizedWave * 0.5;
+            } else {
+                textElement.textContent = "Breathe Out...";
+                textElement.style.opacity = 0.5 + normalizedWave * 0.5;
+            }
+
+
+            drawBox(currentSize);
+            animationId = requestAnimationFrame(animate);
+        }
+
+
+        // Start Loop
+        animationId = requestAnimationFrame(animate);
+
+
+        // Polyfill for roundRect on older browsers
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+                if (w < 2 * r) r = w / 2;
+                if (h < 2 * r) r = h / 2;
+                this.beginPath();
+                this.moveTo(x + r, y);
+                this.arcTo(x + w, y, x + w, y + h, r);
+                this.arcTo(x + w, y + h, x, y + h, r);
+                this.arcTo(x, y + h, x, y, r);
+                this.arcTo(x, y, x + w, y, r);
+                this.closePath();
+                return this;
+            };
+        }
+    </script>
+</body>
+</html>
